@@ -372,7 +372,8 @@ describe('QA: registro', () => {
       expect(a.command).toMatch(/guard-[a-z0-9]+\.json/)
     }
     expect(qa[0]?.command).toBe('null')
-    expect(t.log.tools).toEqual(['qa_auth'])
+    // O goal_fill é registrado à parte, com ou sem QA.
+    expect(t.log.tools).toEqual(['qa_auth', 'goal_fill'])
   })
 
   test('registro de um tipo que falha: o QA fica desligado com o motivo e o clique não lança nada', async ($, on) => {

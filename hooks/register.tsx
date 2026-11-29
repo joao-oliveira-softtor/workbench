@@ -3,6 +3,7 @@ import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
 import type { Row, Snapshot, StaleReport } from '../types'
 import { askAnalysis, askHaiku, askRefine, askRoute, askSessionSummary, collect, measureSizes, readHead, readTranscript, repoRoot, unsizedPaths } from './collect'
+import { GOAL_TOOL, GOAL_TOOL_DEF, goalFillOf } from './goal'
 import {
   COMPACT_TIMEOUT_MS,
   RESUME_HEAD,
@@ -253,6 +254,9 @@ let humanSinceAutoResume = true
 let hasSeenMainTurn = false
 // EGM: o clique só enfileira a etapa (o dispatch de um botão pode ser abandonado); o drainPlan faz o trabalho no timer.
 let planQueued: PlanStep | null = null
+// Goal: o texto aceito pelo goal_fill espera aqui o turno acabar e o campo esvaziar; o drainGoal o põe no campo.
+// `isNoticed`: o aviso de campo ocupado já saiu para este texto.
+let goalQueued: { text: string; isNoticed: boolean } | null = null
 // EGM, revisão pelo mod: a trava do passo do timer (o clique Revisão também a pega) e o ambiente (HOME, arquivo da trava).
 let isEgmStepping = false
 let egmEnv: EgmEnv | null = null
@@ -980,6 +984,49 @@ const isExitCall = (call: unknown): call is { planFilePath: string } =>
 
 async function pressPlan($: EngineInterface): Promise<void> {
   planQueued = (await read($, planFlow)).step
+}
+
+const isGoalCall = (call: unknown): boolean => typeof call === 'object' && call !== null && Reflect.get(call, 'tool') === GOAL_TOOL
+
+// Aceito, o texto entra na fila e a resposta é texto (o engine recusa objeto em ferramenta MCP sem output schema).
+function goalReplyOf(call: unknown): { deny: string } | { result: string; text: string } {
+  const got = goalFillOf(call)
+  if (got.kind === 'refused') return { deny: got.reason }
+  // Duas chamadas no mesmo turno: vale a última.
+  goalQueued = { text: got.text, isNoticed: false }
+  const reply = `Fica no campo de digitação quando o turno acabar (${got.bytes} bytes com o /goal).`
+  return { result: reply, text: reply }
+}
+
+// Campo ocupado: o texto espera o campo esvaziar (um aviso só). A fila sai antes do fill, e o tique que volta da leitura com
+// outra fila desiste: dois tiques seguidos não escrevem duas vezes. O fill acrescenta: se o usuário digitar entre a leitura e
+// a escrita, o texto dele fica.
+async function drainGoal($: EngineInterface): Promise<void> {
+  const queued = goalQueued
+  if (queued === null || isMainTurn) return
+  const field = await goalFieldOf($)
+  if (goalQueued !== queued) return
+  if (field !== null && field.trim() !== '') return noticeGoalWait($, queued)
+  goalQueued = null
+  if (field !== null && (await isGoalFilled($, queued.text))) return
+  $.ui.toast('O /goal não coube no campo (diálogo aberto?): o texto está no log do workbench')
+  $.ui.log(`workbench: /goal\n${queued.text}`)
+}
+
+// O texto do campo; null = a leitura falhou.
+async function goalFieldOf($: EngineInterface): Promise<string | null> {
+  const box = await settle(() => $.prompt.read())
+  return box.ok ? box.value.text : null
+}
+
+function noticeGoalWait($: EngineInterface, queued: { isNoticed: boolean }): void {
+  if (!queued.isNoticed) $.ui.toast('O /goal espera o campo de digitação esvaziar: envie ou apague o que está escrito')
+  queued.isNoticed = true
+}
+
+async function isGoalFilled($: EngineInterface, text: string): Promise<boolean> {
+  const filled = await settle(() => $.prompt.fill({ text, mode: 'append' }))
+  return filled.ok && filled.value.isFilled
 }
 
 async function drainPlan($: EngineInterface): Promise<void> {
@@ -2086,6 +2133,7 @@ export const register: Register = on => {
     humanSinceAutoResume = true
     hasSeenMainTurn = false
     planQueued = null
+    goalQueued = null
     isEgmStepping = false
     egmEnv = null
     askTurn = null
@@ -2117,6 +2165,9 @@ export const register: Register = on => {
     // A revisão EGM não depende de repositório git (o QA sim): registro próprio, que falha sem derrubar o painel.
     const egm = await settle(() => registerEgm($, () => guardTokenOf($), $.plugin.root))
     egmEnv = egm.ok ? egm.value : null
+    // O goal_fill não depende de repositório nem do QA: registro próprio, que falha sem derrubar o painel.
+    const goalTool = await settle(() => $.tool.register({ ...GOAL_TOOL_DEF, inputSchema: Object.fromEntries(Object.entries(GOAL_TOOL_DEF.inputSchema)) }))
+    if (!goalTool.ok) $.ui.log(`workbench: goal_fill não registrada (${goalTool.error.slice(0, 120)})`)
     const delegate = await settle(() => $.store.get(ROUTE_DELEGATE_KEY))
     isDelegateOn = delegate.ok && delegate.value === true
     await $.command.register({
@@ -2160,6 +2211,7 @@ export const register: Register = on => {
       void drainCompact($).catch(() => {})
       void drainAutoResume($).catch(() => {})
       void drainPlan($).catch(() => {})
+      void drainGoal($).catch(() => {})
       void drainEgm($).catch(() => {})
       void drainRefine($).catch(() => {})
       void drainResume($).catch(() => {})
@@ -2267,11 +2319,12 @@ export const register: Register = on => {
       const deny = await exitDenyOf($, call.planFilePath)
       return deny === null ? next(e) : { deny }
     }
+    if (isGoalCall(call)) return goalReplyOf(call)
     if (!isAuthCall(call)) return next(e)
     const env = qaEnv
     if (env === null) return { deny: qaBlocked ?? QA_OFF }
     return authReplyOf($, env, (await read($, qaFlow)).runDir, call.profile, await $.clock.now())
-  }).catch(($, e, next) => (next.called || isExitCall(e) ? next(e) : { deny: 'qa_auth: a consulta falhou' }))
+  }).catch(($, e, next) => (next.called || isExitCall(e) ? next(e) : { deny: isGoalCall(e) ? 'goal_fill: falhou' : 'qa_auth: a consulta falhou' }))
 
   // Toda compactação que chega ao mod (`/compact`, a automática do Claude Code, o pré-cálculo, a de outro mod; a do
   // próprio botão o engine não passa por aqui) deixa um aviso gravado no transcrito: é a prova de qual `trigger` chega.
