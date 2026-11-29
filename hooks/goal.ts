@@ -39,3 +39,17 @@ export function goalFillOf(call: unknown): GoalFill {
   if (bytes > GOAL_MAX_BYTES) return refused(`${bytes} bytes com o /goal; o teto é ${GOAL_MAX_BYTES}, corte ${bytes - GOAL_MAX_BYTES}`)
   return { kind: 'ok', text: full, bytes }
 }
+
+// Botão Goal: a intenção digitada no campo vira `/workbench:goal <intenção>`. Só um `/workbench:goal` no começo, seguido de
+// espaço ou do fim, sai (clique duplo); qualquer outro texto que começa com `/` é um comando que o botão não embrulha.
+export const GOAL_COMMAND = '/workbench:goal'
+const GOAL_COMMAND_HEAD = /^\/workbench:goal(?=\s|$)/
+
+export type GoalCommand = { kind: 'ok'; text: string } | { kind: 'empty' } | { kind: 'command' }
+
+export function goalCommandOf(box: string): GoalCommand {
+  const intent = box.trim().replace(GOAL_COMMAND_HEAD, '').trim()
+  if (intent === '') return { kind: 'empty' }
+  if (intent.startsWith('/')) return { kind: 'command' }
+  return { kind: 'ok', text: `${GOAL_COMMAND} ${intent}` }
+}
