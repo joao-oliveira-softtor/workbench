@@ -78,7 +78,7 @@ No **Planejar**, quando a conversa chama o ExitPlanMode para sair do plan mode, 
 
 O fim é o `/goal` no campo de digitação, para você revisar e apertar Enter, e um arquivo de contexto em `~/.claude/workbench/goals/<repositório>/<data>-<assunto>.md`, fora de qualquer repositório. Cada critério de conclusão diz qual prova aparece na conversa, porque quem decide se o goal terminou só lê a conversa.
 
-O mod recusa o texto acima de 3.500 bytes contando o `/goal ` (acento conta 2). A documentação do `/goal` fala em 4.000 caracteres sem dizer a unidade, e um texto de 3.495 caracteres já foi recusado. O texto só vai para o campo quando o turno acaba e o campo está vazio. Se você estiver digitando, ou houver um diálogo aberto, ele fica no log do workbench e na conversa. Se o Claude Code recarregar o mod antes do fim do turno, o texto fica só na conversa.
+O mod recusa o texto acima de 3.500 bytes contando o `/goal ` (acento conta 2). A documentação do `/goal` fala em 4.000 caracteres sem dizer a unidade, e um texto de 3.495 caracteres já foi recusado. O texto só vai para o campo quando o turno acaba e o campo está vazio. Se você estiver digitando, ele espera você enviar ou apagar o que escreveu (com um aviso). Com um diálogo aberto, ele fica no log do workbench e na conversa. Se o Claude Code recarregar o mod antes do fim do turno, o texto fica só na conversa.
 
 A conversa segue a skill `superpowers:brainstorming` quando ela está instalada.
 

@@ -11,7 +11,8 @@ type Over = { typed?: string; isFilled?: boolean }
 async function boot($: Engine, on: On, over: Over = {}) {
   const clock = mock.clock(on)
   mock.store(on)
-  const box = { text: over.typed ?? '' }
+  // `typeAfterRead`: o usuário digita logo depois da próxima leitura do campo, antes da escrita do mod.
+  const box = { text: over.typed ?? '', typeAfterRead: null as string | null }
   const log = { fills: [] as string[], toasts: [] as string[], logs: [] as string[], tools: [] as string[] }
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
@@ -29,11 +30,18 @@ async function boot($: Engine, on: On, over: Over = {}) {
     log.toasts.push(e.text)
     return { value: undefined }
   })
-  on('prompt.read', () => ({ value: { text: box.text, cursor: box.text.length } }))
+  on('prompt.read', () => {
+    const value = { text: box.text, cursor: box.text.length }
+    if (box.typeAfterRead !== null) {
+      box.text = box.typeAfterRead
+      box.typeAfterRead = null
+    }
+    return { value }
+  })
   on('prompt.fill', (_$, e) => {
     log.fills.push(e.text)
     const isFilled = over.isFilled !== false
-    if (isFilled) box.text = e.text
+    if (isFilled) box.text = e.mode === 'append' ? box.text + e.text : e.text
     return { isFilled }
   })
   on('turn.start', (_$, e) => ({ turnId: e.turnId, kind: 'engine' as const, ref: 1 }))
@@ -108,6 +116,14 @@ describe('goal_fill', () => {
     t.box.text = ''
     await tick(t)
     expect(t.log.fills).toEqual(['/goal x'])
+  })
+
+  test('o que o usuário digita entre a leitura e a escrita não é apagado', async ($, on) => {
+    const t = await boot($, on)
+    await fill($, 'x')
+    t.box.typeAfterRead = 'abc'
+    await tick(t)
+    expect(t.box.text).toBe('abc/goal x')
   })
 
   test('duas chamadas antes do tique: vale a última', async ($, on) => {

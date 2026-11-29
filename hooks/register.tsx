@@ -1004,18 +1004,29 @@ function goalReplyOf(call: unknown): { deny: string } | { result: string; text: 
 async function drainGoal($: EngineInterface): Promise<void> {
   const queued = goalQueued
   if (queued === null || isMainTurn) return
-  const box = await settle(() => $.prompt.read())
+  const field = await goalFieldOf($)
   if (goalQueued !== queued) return
-  if (box.ok && box.value.text.trim() !== '') {
-    if (!queued.isNoticed) $.ui.toast('O /goal espera o campo de digitação esvaziar: envie ou apague o que está escrito')
-    queued.isNoticed = true
-    return
-  }
+  if (field !== null && field.trim() !== '') return noticeGoalWait($, queued)
   goalQueued = null
-  const filled = box.ok ? await settle(() => $.prompt.fill({ text: queued.text, mode: 'append' })) : null
-  if (filled?.ok === true && filled.value.isFilled) return
+  if (field !== null && (await isGoalFilled($, queued.text))) return
   $.ui.toast('O /goal não coube no campo (diálogo aberto?): o texto está no log do workbench')
   $.ui.log(`workbench: /goal\n${queued.text}`)
+}
+
+// O texto do campo; null = a leitura falhou.
+async function goalFieldOf($: EngineInterface): Promise<string | null> {
+  const box = await settle(() => $.prompt.read())
+  return box.ok ? box.value.text : null
+}
+
+function noticeGoalWait($: EngineInterface, queued: { isNoticed: boolean }): void {
+  if (!queued.isNoticed) $.ui.toast('O /goal espera o campo de digitação esvaziar: envie ou apague o que está escrito')
+  queued.isNoticed = true
+}
+
+async function isGoalFilled($: EngineInterface, text: string): Promise<boolean> {
+  const filled = await settle(() => $.prompt.fill({ text, mode: 'append' }))
+  return filled.ok && filled.value.isFilled
 }
 
 async function drainPlan($: EngineInterface): Promise<void> {
