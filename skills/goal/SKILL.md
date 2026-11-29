@@ -33,7 +33,8 @@ design doc e sem `writing-plans`: o fim é o passo 8. Valem estas regras, com ou
    `~/.claude/workbench/goals/<repo>/<AAAA-MM-DD>-<slug>.md`.
    - `<repo>`: nome da pasta do checkout principal, o `basename` do pai de
      `git rev-parse --path-format=absolute --git-common-dir`; fora de git, `sem-repo`.
-   - `<slug>`: o objetivo em minúsculas, sem acento, com hífens, até 40 caracteres; se o arquivo existir, `-2`, `-3`.
+   - `<slug>`: o objetivo em minúsculas, sem acento, com hífens, até 40 caracteres, só `a-z`, `0-9` e `-` (nunca `/`
+     nem `..`, venha de onde vier o texto); se o arquivo existir, `-2`, `-3`.
 6. **Rascunho.** Lance o agente com `MODO: RASCUNHO`, `INTENÇÃO:`, `FATOS:`, `RESPOSTAS:` e `ARQUIVO:`. Grave o bloco
    `CONTEXTO` no arquivo.
 7. **Leitor.** Lance o agente com `MODO: LEITOR`, só o `PROMPT:` e o caminho do arquivo, sem a conversa. Corrija o prompt

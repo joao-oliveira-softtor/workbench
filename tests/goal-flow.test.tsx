@@ -97,14 +97,25 @@ describe('goal_fill', () => {
     expect(t.log.fills).toEqual([])
   })
 
-  test('campo ocupado: não sobrescreve, avisa e deixa o texto no log', async ($, on) => {
+  test('campo ocupado: não sobrescreve, avisa uma vez e escreve quando o campo esvazia', async ($, on) => {
     const t = await boot($, on, { typed: 'o que eu estava escrevendo' })
     await fill($, 'x')
     await tick(t)
+    await tick(t)
     expect(t.log.fills).toEqual([])
     expect(t.box.text).toBe('o que eu estava escrevendo')
-    expect(t.log.toasts.some(m => m.includes('não coube no campo'))).toBe(true)
-    expect(t.log.logs).toContain('workbench: /goal\n/goal x')
+    expect(t.log.toasts.filter(m => m.includes('espera o campo'))).toHaveLength(1)
+    t.box.text = ''
+    await tick(t)
+    expect(t.log.fills).toEqual(['/goal x'])
+  })
+
+  test('duas chamadas antes do tique: vale a última', async ($, on) => {
+    const t = await boot($, on)
+    await fill($, 'primeiro')
+    await fill($, 'segundo')
+    await tick(t)
+    expect(t.log.fills).toEqual(['/goal segundo'])
   })
 
   test('campo que não aceita o texto (diálogo aberto): avisa e loga', async ($, on) => {
@@ -122,6 +133,6 @@ describe('goal_fill', () => {
     })
     await boot($, on)
     expect(await callTool($, { tool: 'mcp__outro__x', a: 1 })).toContain('resposta-x')
-    expect(await callTool($, { tool: 'mcp__workbench__qa_auth', profile: 'admin' })).toContain('QA')
+    expect(await callTool($, { tool: 'mcp__workbench__qa_auth', profile: 'admin' })).toContain('não está num repositório git')
   })
 })
