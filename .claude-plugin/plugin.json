@@ -1,5 +1,5 @@
 {
   "name": "workbench",
-  "description": "Painel e faixa fixa das worktrees em voo (push, PR, distância da base, migrations atrás da base) em /workbench, botão Compactar e continuar, botões Planejar (`/plan` refinado com o fluxo EGM) e EGM (fluxo oficial do Google) e delegação de tarefas ao modelo certo (/route auto on|off)",
+  "description": "Painel e faixa fixa das worktrees em voo (push, PR, distância da base, migrations atrás da base) em /workbench, botão Compactar e continuar, botões Planejar (`/plan` refinado com o fluxo EGM) e EGM (fluxo oficial do Google), /workbench:goal (intenção vira /goal com entrevista e critérios de conclusão) e delegação de tarefas ao modelo certo (/route auto on|off)",
   "types": "./types/index.d.ts"
 }
