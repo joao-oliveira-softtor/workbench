@@ -3,7 +3,7 @@ import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
 import type { Row, Snapshot, StaleReport } from '../types'
 import { askAnalysis, askHaiku, askRefine, askRoute, askSessionSummary, collect, measureSizes, readHead, readTranscript, repoRoot, unsizedPaths } from './collect'
-import { GOAL_TOOL, GOAL_TOOL_DEF, goalFillOf } from './goal'
+import { GOAL_COMMAND, GOAL_TOOL, GOAL_TOOL_DEF, goalCommandOf, goalFillOf } from './goal'
 import {
   COMPACT_TIMEOUT_MS,
   RESUME_HEAD,
@@ -257,6 +257,8 @@ let planQueued: PlanStep | null = null
 // Goal: o texto aceito pelo goal_fill espera aqui o turno acabar e o campo esvaziar; o drainGoal o põe no campo.
 // `isNoticed`: o aviso de campo ocupado já saiu para este texto.
 let goalQueued: { text: string; isNoticed: boolean } | null = null
+// Botão Goal: o clique só enfileira (o dispatch de um botão pode ser abandonado); o drainGoalButton escreve no timer.
+let goalButtonQueued = false
 // EGM, revisão pelo mod: a trava do passo do timer (o clique Revisão também a pega) e o ambiente (HOME, arquivo da trava).
 let isEgmStepping = false
 let egmEnv: EgmEnv | null = null
@@ -1027,6 +1029,29 @@ function noticeGoalWait($: EngineInterface, queued: { isNoticed: boolean }): voi
 async function isGoalFilled($: EngineInterface, text: string): Promise<boolean> {
   const filled = await settle(() => $.prompt.fill({ text, mode: 'append' }))
   return filled.ok && filled.value.isFilled
+}
+
+async function pressGoalButton(): Promise<void> {
+  goalButtonQueued = true
+}
+
+const GOAL_BUTTON_TOAST = {
+  empty: 'Escreva a intenção no campo antes de clicar em Goal',
+  command: 'O campo já tem um comando: apague-o ou escreva só a intenção',
+} as const
+
+// A fila zera antes de esperar. Um /goal do goal_fill esperando o campo tem a vez. Lê de novo antes de escrever: se o
+// usuário editou o campo no meio, desiste em vez de apagar o que ele digitou.
+async function drainGoalButton($: EngineInterface): Promise<void> {
+  if (!goalButtonQueued) return
+  goalButtonQueued = false
+  if (goalQueued !== null) return $.ui.toast('Há um /goal esperando o campo: envie-o ou apague-o antes')
+  const before = await goalFieldOf($)
+  const command = goalCommandOf(before ?? '')
+  if (command.kind !== 'ok') return $.ui.toast(GOAL_BUTTON_TOAST[command.kind])
+  if ((await goalFieldOf($)) !== before) return $.ui.toast('Você editou o campo: clique em Goal de novo')
+  const filled = await settle(() => $.prompt.fill({ text: command.text }))
+  if (!(filled.ok && filled.value.isFilled)) $.ui.toast(`Não deu para escrever no campo (há um diálogo aberto?): digite ${GOAL_COMMAND} <intenção>`)
 }
 
 async function drainPlan($: EngineInterface): Promise<void> {
@@ -2134,6 +2159,7 @@ export const register: Register = on => {
     hasSeenMainTurn = false
     planQueued = null
     goalQueued = null
+    goalButtonQueued = false
     isEgmStepping = false
     egmEnv = null
     askTurn = null
@@ -2212,6 +2238,7 @@ export const register: Register = on => {
       void drainAutoResume($).catch(() => {})
       void drainPlan($).catch(() => {})
       void drainGoal($).catch(() => {})
+      void drainGoalButton($).catch(() => {})
       void drainEgm($).catch(() => {})
       void drainRefine($).catch(() => {})
       void drainResume($).catch(() => {})
@@ -2410,6 +2437,7 @@ export const register: Register = on => {
         <Button key="refine" plain onPress={() => void pressRefine($).catch(() => {})}>
           {(await read($, refining)) ? 'Refinando…' : 'Planejar'}
         </Button>
+        <Button key="goal" plain label="Goal" onPress={() => void pressGoalButton().catch(() => {})} />
         <Button key="plan" plain onPress={() => void pressPlan($).catch(() => {})}>
           {egmLabelOf(await read($, planFlow), await read($, egmJob))}
         </Button>

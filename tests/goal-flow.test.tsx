@@ -50,6 +50,13 @@ async function boot($: Engine, on: On, over: Over = {}) {
   return { clock, log, box }
 }
 
+const BAND = {
+  plugin: 'workbench',
+  component: 'AbovePrompt',
+  surface: 'terminal',
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 100, scroll: { offset: 0, bodyRows: 5 }, view: {} },
+} as const
+
 const tick = (t: { clock: { advance: (ms: number) => unknown } }) => t.clock.advance(3_100)
 
 // Com uma ferramenta MCP o tipo de `$.tool.call` estoura o tsc: a chamada vai pelo Reflect.get, como no qa-flow.test.tsx.
@@ -150,5 +157,70 @@ describe('goal_fill', () => {
     await boot($, on)
     expect(await callTool($, { tool: 'mcp__outro__x', a: 1 })).toContain('resposta-x')
     expect(await callTool($, { tool: 'mcp__workbench__qa_auth', profile: 'admin' })).toContain('não está num repositório git')
+  })
+})
+
+describe('botão Goal na faixa', () => {
+  const press = async ($: Engine) => (await $.ui.mount(BAND)).press({ key: 'goal' })
+
+  test('aparece na faixa com o texto Goal', async ($, on) => {
+    await boot($, on)
+    const ui = await $.ui.mount(BAND)
+    expect((await ui.find({ type: 'Button', key: 'goal' }))?.text).toBe('Goal')
+  })
+
+  test('o clique só enfileira; o tique troca a intenção por /workbench:goal <intenção>, uma vez só', async ($, on) => {
+    const t = await boot($, on, { typed: 'fechar as PRs' })
+    await press($)
+    expect(t.log.fills).toEqual([])
+    await tick(t)
+    await tick(t)
+    expect(t.log.fills).toEqual(['/workbench:goal fechar as PRs'])
+  })
+
+  test('escreve mesmo com o turno rodando', async ($, on) => {
+    const t = await boot($, on, { typed: 'x' })
+    await mainStart($)
+    await press($)
+    await tick(t)
+    expect(t.log.fills).toEqual(['/workbench:goal x'])
+  })
+
+  test('campo vazio ou com outro comando: avisa e não escreve', async ($, on) => {
+    const t = await boot($, on)
+    await press($)
+    await tick(t)
+    t.box.text = '/plan y'
+    await press($)
+    await tick(t)
+    expect(t.log.fills).toEqual([])
+    expect(t.log.toasts.some(m => m.includes('Escreva a intenção'))).toBe(true)
+    expect(t.log.toasts.some(m => m.includes('já tem um comando'))).toBe(true)
+  })
+
+  test('com um /goal do goal_fill esperando o campo, o botão não mexe nele', async ($, on) => {
+    const t = await boot($, on, { typed: 'rascunho meu' })
+    await fill($, 'g')
+    await press($)
+    await tick(t)
+    expect(t.log.fills).toEqual([])
+    expect(t.box.text).toBe('rascunho meu')
+    expect(t.log.toasts.some(m => m.includes('Há um /goal esperando'))).toBe(true)
+  })
+
+  test('o usuário editou o campo entre a leitura e a escrita: desiste e avisa', async ($, on) => {
+    const t = await boot($, on, { typed: 'x' })
+    await press($)
+    t.box.typeAfterRead = 'x e mais'
+    await tick(t)
+    expect(t.log.fills).toEqual([])
+    expect(t.log.toasts.some(m => m.includes('Você editou o campo'))).toBe(true)
+  })
+
+  test('campo que não aceita o texto (diálogo aberto): avisa', async ($, on) => {
+    const t = await boot($, on, { typed: 'x', isFilled: false })
+    await press($)
+    await tick(t)
+    expect(t.log.toasts.some(m => m.includes('digite /workbench:goal'))).toBe(true)
   })
 })

@@ -1,6 +1,6 @@
 # workbench
 
-Mod do Claude Code: faixa acima do prompt com as worktrees em voo (push, PR, distância da base, migrations atrás da base) e o painel `/workbench`; botões Compactar e continuar, Retomada (resumo do dia), Planejar (`/plan` refinado com o fluxo EGM), EGM (fluxo Elephant-Goldfish) e QA (testa o app num navegador e corrige o que achar); `/workbench:goal` (transforma uma intenção num `/goal` com entrevista e critérios de conclusão); delegação de tarefas ao modelo certo (`/route auto on|off`).
+Mod do Claude Code: faixa acima do prompt com as worktrees em voo (push, PR, distância da base, migrations atrás da base) e o painel `/workbench`; botões Compactar e continuar, Retomada (resumo do dia), Planejar (`/plan` refinado com o fluxo EGM), EGM (fluxo Elephant-Goldfish) e QA (testa o app num navegador e corrige o que achar); Goal e `/workbench:goal` (transforma uma intenção num `/goal` com entrevista e critérios de conclusão); delegação de tarefas ao modelo certo (`/route auto on|off`).
 
 Os botões Planejar e EGM usam os plugins `superpowers` e `egm`, quando instalados.
 
@@ -74,11 +74,13 @@ No **Planejar**, quando a conversa chama o ExitPlanMode para sair do plan mode, 
 
 ## Goal (`/workbench:goal`)
 
-`/workbench:goal <intenção>` transforma uma intenção, mesmo vaga, num `/goal` que termina bem. A conversa levanta sozinha o que o projeto já responde (CLAUDE.md, memória e, se a intenção fala de trabalho em andamento, worktrees, stash, push e PRs) e só pergunta o que muda o resultado. Um agente com o Opus prepara as perguntas, no máximo cinco, cada uma com a opção recomendada primeiro. Depois ele escreve o rascunho e lê o prompt final como quem não viu a conversa, para apontar o que ficou ambíguo.
+`/workbench:goal <intenção>`, ou o botão **Goal** da faixa, transforma uma intenção, mesmo vaga, num `/goal` que termina bem. A conversa levanta sozinha o que o projeto já responde (CLAUDE.md, memória e, se a intenção fala de trabalho em andamento, worktrees, stash, push e PRs) e só pergunta o que muda o resultado. Um agente com o Opus prepara as perguntas, no máximo cinco, cada uma com a opção recomendada primeiro. Depois ele escreve o rascunho e lê o prompt final como quem não viu a conversa, para apontar o que ficou ambíguo.
 
 O fim é o `/goal` no campo de digitação, para você revisar e apertar Enter, e um arquivo de contexto em `~/.claude/workbench/goals/<repositório>/<data>-<assunto>.md`, fora de qualquer repositório. Cada critério de conclusão diz qual prova aparece na conversa, porque quem decide se o goal terminou só lê a conversa.
 
 O mod recusa o texto acima de 3.500 bytes contando o `/goal ` (acento conta 2). A documentação do `/goal` fala em 4.000 caracteres sem dizer a unidade, e um texto de 3.495 caracteres já foi recusado. O texto só vai para o campo quando o turno acaba e o campo está vazio. Se você estiver digitando, ele espera você enviar ou apagar o que escreveu (com um aviso). Com um diálogo aberto, ele fica no log do workbench e na conversa. Se o Claude Code recarregar o mod antes do fim do turno, o texto fica só na conversa.
+
+Pelo botão: escreva a intenção no campo e clique em **Goal**; o campo vira `/workbench:goal <intenção>` e você aperta Enter. Com o campo vazio, com outro comando nele ou com um `/goal` ainda esperando o campo, o botão só avisa.
 
 A conversa segue a skill `superpowers:brainstorming` quando ela está instalada.
 

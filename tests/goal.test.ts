@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { GOAL_MAX_BYTES, GOAL_PREFIX, goalFillOf } from '../hooks/goal'
+import { GOAL_MAX_BYTES, GOAL_PREFIX, goalCommandOf, goalFillOf } from '../hooks/goal'
 
 // O evento do tool.call é plano: o nome da ferramenta, o id e os argumentos lado a lado.
 const call = (extra: object) => ({ tool: 'mcp__workbench__goal_fill', tool_use_id: 'u1', ...extra })
@@ -45,5 +45,28 @@ describe('goalFillOf', () => {
     expect(reasons.map(r => r.kind)).toEqual(['refused', 'refused', 'refused', 'refused', 'refused', 'refused'])
     expect(goalFillOf(call({ text: '' }))).toEqual({ kind: 'refused', reason: 'goal_fill: o texto do goal está vazio' })
     expect(goalFillOf(call({ text: '/x' }))).toEqual({ kind: 'refused', reason: 'goal_fill: mande o texto sem o /goal' })
+  })
+})
+
+describe('goalCommandOf (botão Goal)', () => {
+  test('a intenção do campo vira /workbench:goal <intenção>, sem os espaços das pontas e com as quebras de linha do meio', () => {
+    expect(goalCommandOf('  fechar as PRs\ne limpar  ')).toEqual({ kind: 'ok', text: '/workbench:goal fechar as PRs\ne limpar' })
+  })
+
+  test('clique duplo não duplica o comando', () => {
+    expect(goalCommandOf('/workbench:goal fechar')).toEqual({ kind: 'ok', text: '/workbench:goal fechar' })
+  })
+
+  test('campo vazio, só espaços ou só o comando: falta a intenção', () => {
+    expect(['', '   ', '/workbench:goal', '/workbench:goal   '].map(goalCommandOf)).toEqual([{ kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }, { kind: 'empty' }])
+  })
+
+  test('outro comando no campo não é embrulhado', () => {
+    expect(['/goal x', '/plan x', '/workbench:goalx', ' /egm:egm-review y'].map(goalCommandOf)).toEqual([
+      { kind: 'command' },
+      { kind: 'command' },
+      { kind: 'command' },
+      { kind: 'command' },
+    ])
   })
 })
