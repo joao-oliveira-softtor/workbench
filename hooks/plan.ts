@@ -86,7 +86,7 @@ export const EXECUTION_STEPS = (target: string): string[] => [
 ]
 
 export const CLOSING_RULE =
-  'Ao terminar, depois da revisão final: rode `crapper`, `dryer` e `mutator` nos arquivos do diff, faça a revisão de segurança do diff pela `security-audit`, faça push da branch da worktree e abra a PR contra a base, com a seção "ub-mode" e o resultado das revisões na descrição, seguindo as regras de commit, identidade e PR do CLAUDE.md global e do projeto. Depois acompanhe CI e revisões pela `babysit-pr:babysit-pr`. Nunca faça merge sem eu pedir.'
+  'Ao terminar, depois da revisão final: rode `crapper`, `dryer` e `mutator` nos arquivos do diff final, você mesmo (nunca em subagente), uma ferramenta por vez e uma única vez, porque são pesadas e em paralelo travam a máquina (entrega que cabe na faixa leve do CLAUDE.md global não roda as três nem a `security-audit`, e leva a linha de faixa leve na seção "ub-mode"); faça a revisão de segurança do diff pela `security-audit`, faça push da branch da worktree e abra a PR contra a base, com a seção "ub-mode" e o resultado das revisões na descrição, seguindo as regras de commit, identidade e PR do CLAUDE.md global e do projeto. Depois acompanhe CI e revisões pela `babysit-pr:babysit-pr`. Nunca faça merge sem eu pedir.'
 
 // Bloco final, sem número: as faixas, as duas ressalvas (a do projeto e a do modelo da sessão, que não conflitam) e o fechamento.
 export const EXECUTION_TAIL: string[] = [...TIER_LINES, PROJECT_RULE, EXECUTION_OVERRIDE_RULE, CLOSING_RULE]

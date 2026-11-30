@@ -167,7 +167,7 @@ describe('executePromptOf', () => {
   test('fecha com as ferramentas, a revisão de segurança, a PR e o acompanhamento, sem merge', () => {
     const closing = text.indexOf('Ao terminar, depois da revisão final')
     expect(closing).toBeGreaterThan(text.indexOf(EXECUTION_OVERRIDE_RULE))
-    for (const word of ['crapper', 'dryer', 'mutator', 'security-audit', 'abra a PR', 'babysit-pr:babysit-pr', 'Nunca faça merge'])
+    for (const word of ['crapper', 'dryer', 'mutator', 'uma ferramenta por vez', 'nunca em subagente', 'faixa leve', 'security-audit', 'abra a PR', 'babysit-pr:babysit-pr', 'Nunca faça merge'])
       expect(text.slice(closing)).toContain(word)
   })
 
