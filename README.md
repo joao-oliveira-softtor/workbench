@@ -82,6 +82,31 @@ O mod recusa o texto acima de 3.500 bytes contando o `/goal ` (acento conta 2). 
 
 Pelo botão: escreva a intenção no campo e clique em **Goal**; o campo vira `/workbench:goal <intenção>` e você aperta Enter. Com o campo vazio, com outro comando nele ou com um `/goal` ainda esperando o campo, o botão só avisa.
 
+### Estilo do goal (opcional)
+
+Cada pessoa pode ter o próprio padrão de goal. Crie o arquivo `~/.claude/skills/goal-estilo/SKILL.md` dizendo os papéis e a voz que você quer no texto: quem decide, quem coordena, quem executa e como as decisões são registradas.
+
+```markdown
+---
+name: goal-estilo
+description: Use ao redigir o texto de um /goal. <uma frase sobre o seu padrão>
+---
+
+## Papéis
+
+- Quem decide: ...
+- Quem executa: ...
+
+## Decisões
+
+- Parar e perguntar, ou decidir, registrar e seguir: ...
+```
+
+- Com o arquivo, o `/workbench:goal` deixa de perguntar o que ele já responde e escreve o goal nesse padrão. Sem o arquivo, o goal sai no formato de sempre.
+- O estilo muda os papéis e a voz, não o esqueleto: o "leia o arquivo de contexto", o `Pronto quando:`, o limite e o teto de 3.500 bytes continuam. Se o texto não couber, o estilo é encurtado.
+- Uma resposta sua na entrevista vale mais que o estilo.
+- O arquivo só é lido da sua pasta de usuário, nunca do repositório do projeto. Assim, quem consegue alterar o repositório não dita instruções ao seu agente.
+
 A conversa segue a skill `superpowers:brainstorming` quando ela está instalada.
 
 ## QA
