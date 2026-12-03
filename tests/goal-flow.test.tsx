@@ -9,7 +9,8 @@ import { GOAL_TOOL } from '../hooks/goal'
 // `ask`: a resposta à pergunta da sessão limpa (padrão: manter). `onAsk`: algo que acontece enquanto a pergunta está aberta.
 type Over = { typed?: string; isFilled?: boolean; ask?: string; onAsk?: () => Promise<unknown> }
 
-const ASK = 'Começar o goal numa sessão limpa?'
+// A pergunta para o goal `x`, o texto dos testes da sessão limpa.
+const ASK = 'Começar numa sessão limpa o goal "x"?'
 
 async function boot($: Engine, on: On, over: Over = {}) {
   const clock = mock.clock(on)
@@ -55,10 +56,11 @@ async function boot($: Engine, on: On, over: Over = {}) {
     if (tool === 'mcp__outro__x') return { result: 'r', text: 'resposta-x' }
     if (tool !== 'AskUserQuestion') return next(e)
     const questions: unknown = Reflect.get(call, 'questions')
-    log.asks.push(ASK)
+    const question = Array.isArray(questions) ? String(Reflect.get(questions[0], 'question')) : ''
+    log.asks.push(question)
     await over.onAsk?.()
     const answer = over.ask ?? 'Manter a conversa'
-    return { result: { questions, answers: { [ASK]: answer } }, text: answer }
+    return { result: { questions, answers: { [question]: answer } }, text: answer }
   })
   // O harness não deixa o teste dizer que a troca deu certo (o `{ id }` é só do núcleo): aqui ela é sempre recusada, e o
   // caminho que limpa e roda o /goal está nos testes puros do goalCleanStart (goal.test.ts).

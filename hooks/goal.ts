@@ -57,7 +57,14 @@ export function goalCommandOf(box: string): GoalCommand {
 }
 
 // Sessão limpa: antes de o /goal ir para o campo, o mod pergunta se o usuário quer limpar a conversa e começar o goal nela.
-export const GOAL_CLEAN_ASK = 'Começar o goal numa sessão limpa?'
+const GOAL_ASK_PREVIEW = 120
+
+// A pergunta mostra o começo do goal: quem escolhe limpar e começar não revisa o texto no campo, então vê aqui o que roda.
+export function goalCleanAskOf(full: string): string {
+  const text = full.slice(GOAL_PREFIX.length).replace(/\s+/g, ' ')
+  const shown = text.length > GOAL_ASK_PREVIEW ? `${text.slice(0, GOAL_ASK_PREVIEW)}…` : text
+  return `Começar numa sessão limpa o goal "${shown}"?`
+}
 export const GOAL_CLEAN = 'Limpar e começar'
 export const GOAL_KEEP = 'Manter a conversa'
 

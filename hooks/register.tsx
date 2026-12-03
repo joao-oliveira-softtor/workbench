@@ -3,7 +3,7 @@ import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
 import type { Row, Snapshot, StaleReport } from '../types'
 import { askAnalysis, askHaiku, askRefine, askRoute, askSessionSummary, collect, measureSizes, readHead, readTranscript, repoRoot, unsizedPaths } from './collect'
-import { GOAL_CLEAN, GOAL_CLEAN_ASK, GOAL_COMMAND, GOAL_KEEP, GOAL_TOOL, GOAL_TOOL_DEF, goalCleanStart, goalCommandOf, goalFillOf } from './goal'
+import { GOAL_CLEAN, GOAL_COMMAND, GOAL_KEEP, GOAL_TOOL, GOAL_TOOL_DEF, goalCleanAskOf, goalCleanStart, goalCommandOf, goalFillOf } from './goal'
 import {
   COMPACT_TIMEOUT_MS,
   RESUME_HEAD,
@@ -1030,7 +1030,7 @@ function noticeGoalWait($: EngineInterface, queued: { isNoticed: boolean }): voi
 // nesta chamada (o session.start que a limpeza dispara zera a fila).
 async function isGoalDelivered($: EngineInterface, text: string): Promise<boolean> {
   const failure = await goalCleanStart(text, {
-    ask: () => $.ui.ask(GOAL_CLEAN_ASK, [GOAL_CLEAN, GOAL_KEEP]),
+    ask: () => $.ui.ask(goalCleanAskOf(text), [GOAL_CLEAN, GOAL_KEEP]),
     isTurnRunning: () => isMainTurn,
     // A conversa limpa leva embora o único lugar em que o texto aparecia: ele vai antes para o log.
     clear: () => {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { GOAL_CLEAN, GOAL_KEEP, GOAL_MAX_BYTES, GOAL_PREFIX, goalCleanStart, goalCommandOf, goalFillOf } from '../hooks/goal'
+import { GOAL_CLEAN, GOAL_KEEP, GOAL_MAX_BYTES, GOAL_PREFIX, goalCleanAskOf, goalCleanStart, goalCommandOf, goalFillOf } from '../hooks/goal'
 
 // O evento do tool.call é plano: o nome da ferramenta, o id e os argumentos lado a lado.
 const call = (extra: object) => ({ tool: 'mcp__workbench__goal_fill', tool_use_id: 'u1', ...extra })
@@ -111,5 +111,16 @@ describe('goalCleanStart', () => {
 
   test('o goal não roda depois da limpeza: diz o motivo', async () => {
     expect((await start({ run: new Error('comando recusado') })).result).toBe('A conversa foi limpa, mas o /goal não rodou (comando recusado)')
+  })
+})
+
+describe('goalCleanAskOf', () => {
+  test('mostra o texto do goal sem o /goal, numa linha só', () => {
+    expect(goalCleanAskOf('/goal fechar\n  as PRs')).toBe('Começar numa sessão limpa o goal "fechar as PRs"?')
+  })
+
+  test('texto longo: mostra os 120 primeiros caracteres e reticências', () => {
+    expect(goalCleanAskOf(`/goal ${ascii(120)}`)).toBe(`Começar numa sessão limpa o goal "${ascii(120)}"?`)
+    expect(goalCleanAskOf(`/goal ${ascii(121)}b`)).toBe(`Começar numa sessão limpa o goal "${ascii(120)}…"?`)
   })
 })
