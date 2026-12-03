@@ -12,7 +12,7 @@ const GOAL_TOOL_NAME = 'goal_fill'
 export const GOAL_TOOL = `mcp__workbench__${GOAL_TOOL_NAME}`
 export const GOAL_TOOL_DEF = {
   name: GOAL_TOOL_NAME,
-  description: `Põe o /goal no campo de digitação quando o turno acabar. Recebe o texto do goal, sem o /goal, até ${GOAL_MAX_BYTES} bytes com o prefixo.`,
+  description: `Entrega o /goal quando o turno acabar: o workbench pergunta ao usuário se o goal começa numa sessão limpa e, sem limpar, põe o /goal no campo de digitação. Recebe o texto do goal, sem o /goal, até ${GOAL_MAX_BYTES} bytes com o prefixo.`,
   inputSchema: {
     type: 'object',
     properties: { text: { type: 'string', description: 'Texto do goal, sem o /goal' } },

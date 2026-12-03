@@ -996,7 +996,7 @@ function goalReplyOf(call: unknown): { deny: string } | { result: string; text: 
   if (got.kind === 'refused') return { deny: got.reason }
   // Duas chamadas no mesmo turno: vale a última.
   goalQueued = { text: got.text, isNoticed: false }
-  const reply = `Fica no campo de digitação quando o turno acabar (${got.bytes} bytes com o /goal).`
+  const reply = `Aceito (${got.bytes} bytes com o /goal). Quando o turno acabar, o workbench pergunta ao usuário se o goal começa numa sessão limpa; sem limpar, o /goal fica no campo de digitação.`
   return { result: reply, text: reply }
 }
 
@@ -1032,7 +1032,11 @@ async function isGoalDelivered($: EngineInterface, text: string): Promise<boolea
   const failure = await goalCleanStart(text, {
     ask: () => $.ui.ask(GOAL_CLEAN_ASK, [GOAL_CLEAN, GOAL_KEEP]),
     isTurnRunning: () => isMainTurn,
-    clear: () => $.session.load({ messages: [] }),
+    // A conversa limpa leva embora o único lugar em que o texto aparecia: ele vai antes para o log.
+    clear: () => {
+      $.ui.log(`workbench: /goal\n${text}`)
+      return $.session.load({ messages: [] })
+    },
     run: args => $.command.run({ command: 'goal', args }),
   })
   if (failure === null) return true

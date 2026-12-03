@@ -100,7 +100,9 @@ describe('goal_fill', () => {
   test('aceita, responde em texto com os bytes e escreve o /goal no campo vazio no tique seguinte', async ($, on) => {
     const t = await boot($, on)
     const reply = await fill($, 'fechar as PRs')
-    expect(JSON.parse(reply).result).toBe('Fica no campo de digitação quando o turno acabar (19 bytes com o /goal).')
+    expect(JSON.parse(reply).result).toBe(
+      'Aceito (19 bytes com o /goal). Quando o turno acabar, o workbench pergunta ao usuário se o goal começa numa sessão limpa; sem limpar, o /goal fica no campo de digitação.',
+    )
     expect(t.log.fills).toEqual([])
     await tick(t)
     expect(t.log.fills).toEqual(['/goal fechar as PRs'])
@@ -205,6 +207,7 @@ describe('goal em sessão limpa', () => {
     await tick(t)
     await tick(t)
     expect(t.log.loads).toEqual([[]])
+    expect(t.log.logs).toEqual(['workbench: /goal\n/goal x'])
     expect(t.log.fills).toEqual(['/goal x'])
     expect(t.log.toasts).toEqual(['A conversa não foi limpa (em espera): o /goal vai para o campo'])
   })
