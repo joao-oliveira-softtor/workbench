@@ -6,14 +6,18 @@ import { GOAL_TOOL } from '../hooks/goal'
 
 // A ferramenta goal_fill pelo engine: registro no session.start, a chamada pelo tool.call sem filtro do mod, e o timer de
 // 3 s que escreve no campo com o turno parado. Os stubs copiam os do plan-flow.test.tsx.
-type Over = { typed?: string; isFilled?: boolean }
+// `ask`: a resposta à pergunta da sessão limpa (padrão: manter). `onAsk`: algo que acontece enquanto a pergunta está aberta.
+type Over = { typed?: string; isFilled?: boolean; ask?: string; onAsk?: () => Promise<unknown> }
+
+// A pergunta para o goal `x`, o texto dos testes da sessão limpa.
+const ASK = 'Começar numa sessão limpa o goal "x"?'
 
 async function boot($: Engine, on: On, over: Over = {}) {
   const clock = mock.clock(on)
   mock.store(on)
   // `typeAfterRead`: o usuário digita logo depois da próxima leitura do campo, antes da escrita do mod.
   const box = { text: over.typed ?? '', typeAfterRead: null as string | null }
-  const log = { fills: [] as string[], toasts: [] as string[], logs: [] as string[], tools: [] as string[] }
+  const log = { fills: [] as string[], toasts: [] as string[], logs: [] as string[], tools: [] as string[], asks: [] as string[], loads: [] as unknown[] }
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
   on('command.register', (_$, e) => ({ value: { command: e.name } }))
   on('agent.register', (_$, e) => ({ value: { agent: e.name } }))
@@ -43,6 +47,26 @@ async function boot($: Engine, on: On, over: Over = {}) {
     const isFilled = over.isFilled !== false
     if (isFilled) box.text = e.mode === 'append' ? box.text + e.text : e.text
     return { isFilled }
+  })
+  // Um hook só (o harness recusa dois): a pergunta do `$.ui.ask` chega como AskUserQuestion; `mcp__outro__x` é a ferramenta
+  // de fora do teste do qa_auth.
+  on('tool.call', async (_$, e, next) => {
+    const call: object = e
+    const tool: unknown = Reflect.get(call, 'tool')
+    if (tool === 'mcp__outro__x') return { result: 'r', text: 'resposta-x' }
+    if (tool !== 'AskUserQuestion') return next(e)
+    const questions: unknown = Reflect.get(call, 'questions')
+    const question = Array.isArray(questions) ? String(Reflect.get(questions[0], 'question')) : ''
+    log.asks.push(question)
+    await over.onAsk?.()
+    const answer = over.ask ?? 'Manter a conversa'
+    return { result: { questions, answers: { [question]: answer } }, text: answer }
+  })
+  // O harness não deixa o teste dizer que a troca deu certo (o `{ id }` é só do núcleo): aqui ela é sempre recusada, e o
+  // caminho que limpa e roda o /goal está nos testes puros do goalCleanStart (goal.test.ts).
+  on('session.load', (_$, e) => {
+    log.loads.push(e.messages)
+    return { skip: 'em espera' }
   })
   on('turn.start', (_$, e) => ({ turnId: e.turnId, kind: 'engine' as const, ref: 1 }))
   on('turn.complete', (_$, e) => ({ text: e.answer }))
@@ -78,7 +102,9 @@ describe('goal_fill', () => {
   test('aceita, responde em texto com os bytes e escreve o /goal no campo vazio no tique seguinte', async ($, on) => {
     const t = await boot($, on)
     const reply = await fill($, 'fechar as PRs')
-    expect(JSON.parse(reply).result).toBe('Fica no campo de digitação quando o turno acabar (19 bytes com o /goal).')
+    expect(JSON.parse(reply).result).toBe(
+      'Aceito (19 bytes com o /goal). Quando o turno acabar, o workbench pergunta ao usuário se o goal começa numa sessão limpa; sem limpar, o /goal fica no campo de digitação.',
+    )
     expect(t.log.fills).toEqual([])
     await tick(t)
     expect(t.log.fills).toEqual(['/goal fechar as PRs'])
@@ -150,13 +176,61 @@ describe('goal_fill', () => {
   })
 
   test('o qa_auth (sem QA ligado) e outra ferramenta continuam passando pelo mesmo hook', async ($, on) => {
-    on('tool.call', (_$, e, next) => {
-      const call: object = e
-      return Reflect.get(call, 'tool') === 'mcp__outro__x' ? { result: 'r', text: 'resposta-x' } : next(e)
-    })
     await boot($, on)
     expect(await callTool($, { tool: 'mcp__outro__x', a: 1 })).toContain('resposta-x')
     expect(await callTool($, { tool: 'mcp__workbench__qa_auth', profile: 'admin' })).toContain('não está num repositório git')
+  })
+})
+
+describe('goal em sessão limpa', () => {
+  const CLEAN = 'Limpar e começar'
+
+  test('manter a conversa: pergunta uma vez e o /goal vai para o campo, sem limpar nem enviar', async ($, on) => {
+    const t = await boot($, on)
+    await fill($, 'x')
+    await tick(t)
+    await tick(t)
+    expect(t.log.asks).toEqual([ASK])
+    expect(t.log.fills).toEqual(['/goal x'])
+    expect(t.log.loads).toEqual([])
+  })
+
+  test('resposta livre (Outro) vale como manter', async ($, on) => {
+    const t = await boot($, on, { ask: 'talvez' })
+    await fill($, 'x')
+    await tick(t)
+    expect(t.log.loads).toEqual([])
+    expect(t.log.fills).toEqual(['/goal x'])
+  })
+
+  test('limpar e começar pede a conversa vazia; recusada, avisa o motivo e o /goal fica no campo', async ($, on) => {
+    const t = await boot($, on, { ask: CLEAN })
+    await fill($, 'x')
+    await tick(t)
+    await tick(t)
+    expect(t.log.loads).toEqual([[]])
+    expect(t.log.logs).toEqual(['workbench: /goal\n/goal x'])
+    expect(t.log.fills).toEqual(['/goal x'])
+    expect(t.log.toasts).toEqual(['A conversa não foi limpa (em espera): o /goal vai para o campo'])
+  })
+
+  test('um turno começa enquanto a pergunta está aberta: não limpa, e o /goal fica no campo', async ($, on) => {
+    const t = await boot($, on, { ask: CLEAN, onAsk: () => mainStart($) })
+    await fill($, 'x')
+    await tick(t)
+    expect(t.log.loads).toEqual([])
+    expect(t.log.fills).toEqual(['/goal x'])
+    expect(t.log.toasts).toEqual(['Um turno começou e a conversa não foi limpa: o /goal vai para o campo'])
+  })
+
+  test('campo ocupado: só pergunta quando o campo esvazia', async ($, on) => {
+    const t = await boot($, on, { typed: 'rascunho', ask: CLEAN })
+    await fill($, 'x')
+    await tick(t)
+    expect(t.log.asks).toEqual([])
+    t.box.text = ''
+    await tick(t)
+    expect(t.log.asks).toEqual([ASK])
   })
 })
 

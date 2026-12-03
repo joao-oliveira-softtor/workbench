@@ -3,7 +3,7 @@ import type { EngineInterface, Register, RenderSurface } from 'claude-code'
 
 import type { Row, Snapshot, StaleReport } from '../types'
 import { askAnalysis, askHaiku, askRefine, askRoute, askSessionSummary, collect, measureSizes, readHead, readTranscript, repoRoot, unsizedPaths } from './collect'
-import { GOAL_COMMAND, GOAL_TOOL, GOAL_TOOL_DEF, goalCommandOf, goalFillOf } from './goal'
+import { GOAL_CLEAN, GOAL_COMMAND, GOAL_KEEP, GOAL_TOOL, GOAL_TOOL_DEF, goalCleanAskOf, goalCleanStart, goalCommandOf, goalFillOf } from './goal'
 import {
   COMPACT_TIMEOUT_MS,
   RESUME_HEAD,
@@ -996,7 +996,7 @@ function goalReplyOf(call: unknown): { deny: string } | { result: string; text: 
   if (got.kind === 'refused') return { deny: got.reason }
   // Duas chamadas no mesmo turno: vale a última.
   goalQueued = { text: got.text, isNoticed: false }
-  const reply = `Fica no campo de digitação quando o turno acabar (${got.bytes} bytes com o /goal).`
+  const reply = `Aceito (${got.bytes} bytes com o /goal). Quando o turno acabar, o workbench pergunta ao usuário se o goal começa numa sessão limpa; sem limpar, o /goal fica no campo de digitação.`
   return { result: reply, text: reply }
 }
 
@@ -1010,7 +1010,7 @@ async function drainGoal($: EngineInterface): Promise<void> {
   if (goalQueued !== queued) return
   if (field !== null && field.trim() !== '') return noticeGoalWait($, queued)
   goalQueued = null
-  if (field !== null && (await isGoalFilled($, queued.text))) return
+  if (field !== null && (await isGoalDelivered($, queued.text))) return
   $.ui.toast('O /goal não coube no campo (diálogo aberto?): o texto está no log do workbench')
   $.ui.log(`workbench: /goal\n${queued.text}`)
 }
@@ -1024,6 +1024,24 @@ async function goalFieldOf($: EngineInterface): Promise<string | null> {
 function noticeGoalWait($: EngineInterface, queued: { isNoticed: boolean }): void {
   if (!queued.isNoticed) $.ui.toast('O /goal espera o campo de digitação esvaziar: envie ou apague o que está escrito')
   queued.isNoticed = true
+}
+
+// O goal chegou ao usuário: rodando numa conversa limpa, ou escrito no campo. Limpeza que falha não perde o texto, que fica
+// nesta chamada (o session.start que a limpeza dispara zera a fila).
+async function isGoalDelivered($: EngineInterface, text: string): Promise<boolean> {
+  const failure = await goalCleanStart(text, {
+    ask: () => $.ui.ask(goalCleanAskOf(text), [GOAL_CLEAN, GOAL_KEEP]),
+    isTurnRunning: () => isMainTurn,
+    // A conversa limpa leva embora o único lugar em que o texto aparecia: ele vai antes para o log.
+    clear: () => {
+      $.ui.log(`workbench: /goal\n${text}`)
+      return $.session.load({ messages: [] })
+    },
+    run: args => $.command.run({ command: 'goal', args }),
+  })
+  if (failure === null) return true
+  if (failure !== '') $.ui.toast(`${failure}: o /goal vai para o campo`)
+  return isGoalFilled($, text)
 }
 
 async function isGoalFilled($: EngineInterface, text: string): Promise<boolean> {
