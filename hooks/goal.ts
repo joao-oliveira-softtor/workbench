@@ -1,6 +1,8 @@
 // Estruturador de goals: a ferramenta goal_fill confere o texto que a skill workbench:goal montou e o mod o põe no campo
 // de digitação como `/goal <texto>`. Puro: sem `$`.
 
+import { settle } from './model'
+
 export const GOAL_PREFIX = '/goal '
 // A doc do /goal diz "até 4.000 caracteres" sem dizer a unidade, e um texto de 3.495 caracteres (3.543 bytes) foi recusado
 // em 29/11/2026. Por isso o teto é em bytes UTF-8, a unidade mais apertada, contando o prefixo.
@@ -52,4 +54,31 @@ export function goalCommandOf(box: string): GoalCommand {
   if (intent === '') return { kind: 'empty' }
   if (intent.startsWith('/')) return { kind: 'command' }
   return { kind: 'ok', text: `${GOAL_COMMAND} ${intent}` }
+}
+
+// Sessão limpa: antes de o /goal ir para o campo, o mod pergunta se o usuário quer limpar a conversa e começar o goal nela.
+export const GOAL_CLEAN_ASK = 'Começar o goal numa sessão limpa?'
+export const GOAL_CLEAN = 'Limpar e começar'
+export const GOAL_KEEP = 'Manter a conversa'
+
+// O que a sessão limpa precisa do engine; o register.tsx liga cada um ao `$`, os testes a um registro.
+export type GoalCleanDeps = {
+  ask: () => Promise<string>
+  isTurnRunning: () => boolean
+  clear: () => Promise<{ skip?: string }>
+  run: (args: string) => Promise<unknown>
+}
+
+// null = a conversa foi limpa e o /goal rodou; '' = o usuário manteve a conversa; texto = o que falhou (quem chama põe o
+// /goal no campo nos dois últimos). Pergunta dispensada, resposta livre e sessão sem terminal (o ask rejeita) valem como
+// manter. `full` é o texto com o `/goal `; o comando recebe só o que vem depois.
+export async function goalCleanStart(full: string, deps: GoalCleanDeps): Promise<string | null> {
+  const answer = await settle(deps.ask)
+  if (!answer.ok || answer.value !== GOAL_CLEAN) return ''
+  if (deps.isTurnRunning()) return 'Um turno começou e a conversa não foi limpa'
+  const cleared = await settle(deps.clear)
+  const skip = cleared.ok ? cleared.value.skip : cleared.error
+  if (skip !== undefined) return `A conversa não foi limpa (${skip})`
+  const ran = await settle(() => deps.run(full.slice(GOAL_PREFIX.length)))
+  return ran.ok ? null : `A conversa foi limpa, mas o /goal não rodou (${ran.error})`
 }

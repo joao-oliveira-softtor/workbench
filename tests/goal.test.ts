@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { GOAL_MAX_BYTES, GOAL_PREFIX, goalCommandOf, goalFillOf } from '../hooks/goal'
+import { GOAL_CLEAN, GOAL_KEEP, GOAL_MAX_BYTES, GOAL_PREFIX, goalCleanStart, goalCommandOf, goalFillOf } from '../hooks/goal'
 
 // O evento do tool.call é plano: o nome da ferramenta, o id e os argumentos lado a lado.
 const call = (extra: object) => ({ tool: 'mcp__workbench__goal_fill', tool_use_id: 'u1', ...extra })
@@ -68,5 +68,48 @@ describe('goalCommandOf (botão Goal)', () => {
       { kind: 'command' },
       { kind: 'command' },
     ])
+  })
+})
+
+describe('goalCleanStart', () => {
+  // `ask`, `clear` e `run`: a resposta de cada passo; um Error é o passo que rejeita.
+  type World = { ask?: string | Error; isTurn?: boolean; clear?: { skip?: string } | Error; run?: Error }
+  const answer = <T>(got: T | Error): Promise<T> => (got instanceof Error ? Promise.reject(got) : Promise.resolve(got))
+  async function start(world: World) {
+    const done: string[] = []
+    const result = await goalCleanStart('/goal fechar as PRs', {
+      ask: () => answer(world.ask ?? GOAL_CLEAN),
+      isTurnRunning: () => world.isTurn === true,
+      clear: () => {
+        done.push('clear')
+        return answer(world.clear ?? {})
+      },
+      run: args => {
+        done.push(`run ${args}`)
+        return answer(world.run ?? 'ok')
+      },
+    })
+    return { result, done }
+  }
+
+  test('limpar e começar: limpa a conversa e depois roda o goal com o texto sem o /goal', async () => {
+    expect(await start({})).toEqual({ result: null, done: ['clear', 'run fechar as PRs'] })
+  })
+
+  test('manter, resposta livre ou pergunta dispensada: não limpa nem roda', async () => {
+    for (const ask of [GOAL_KEEP, 'talvez', new Error('dispensada')]) expect(await start({ ask })).toEqual({ result: '', done: [] })
+  })
+
+  test('um turno começou durante a pergunta: não limpa', async () => {
+    expect(await start({ isTurn: true })).toEqual({ result: 'Um turno começou e a conversa não foi limpa', done: [] })
+  })
+
+  test('limpeza recusada ou que falha: diz o motivo e não roda o goal', async () => {
+    expect(await start({ clear: { skip: 'em espera' } })).toEqual({ result: 'A conversa não foi limpa (em espera)', done: ['clear'] })
+    expect(await start({ clear: new Error('diálogo aberto') })).toEqual({ result: 'A conversa não foi limpa (diálogo aberto)', done: ['clear'] })
+  })
+
+  test('o goal não roda depois da limpeza: diz o motivo', async () => {
+    expect((await start({ run: new Error('comando recusado') })).result).toBe('A conversa foi limpa, mas o /goal não rodou (comando recusado)')
   })
 })
